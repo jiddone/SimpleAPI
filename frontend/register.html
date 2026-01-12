@@ -1,0 +1,114 @@
+    window.addEventListener('beforeunload', function() {
+      localStorage.removeItem('access_token');
+    });
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SimpleAPI - Registrazione</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .password-wrapper {
+      position: relative;
+    }
+    .toggle-password {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 1.2rem;
+      color: #1976d2;
+    }
+    .error-message {
+      color: #e53935;
+      margin-top: 1rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="login.html">Login</a>
+    <a href="authors.html">Autori</a>
+    <a href="books.html">Libri</a>
+  </nav>
+  <div class="container">
+    <h2>Registrazione</h2>
+    <form id="register-form">
+      <div style="margin-bottom: 1rem;">
+        <label>Username</label>
+        <input type="text" name="username" style="width: 100%; padding: 0.5rem;" required />
+      </div>
+      <div style="margin-bottom: 1rem;">
+        <label>Password</label>
+        <div class="password-wrapper">
+          <input type="password" name="password" style="width: 100%; padding: 0.5rem;" id="reg-password" required />
+          <button type="button" class="toggle-password" tabindex="-1" onclick="togglePassword('reg-password', this)">&#128065;</button>
+        </div>
+      </div>
+      <div style="margin-bottom: 1rem;">
+        <label>Ripeti Password</label>
+        <div class="password-wrapper">
+          <input type="password" name="repeat_password" style="width: 100%; padding: 0.5rem;" id="reg-repeat-password" required />
+          <button type="button" class="toggle-password" tabindex="-1" onclick="togglePassword('reg-repeat-password', this)">&#128065;</button>
+        </div>
+      </div>
+    // All'apertura della pagina, imposta sempre lo stato come 'unlogged'
+    localStorage.removeItem('access_token');
+    // Logout automatico anche alla chiusura della pagina
+    window.addEventListener('beforeunload', function() {
+      localStorage.removeItem('access_token');
+    });
+      <button type="submit" style="padding: 0.5rem 1rem; background: #43a047; color: #fff; border: none; border-radius: 4px;">Registrati</button>
+    </form>
+    <div id="register-error" class="error-message" style="display:none;"></div>
+  </div>
+  <script>
+    function togglePassword(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (input.type === "password") {
+        input.type = "text";
+        btn.style.color = "#43a047";
+      } else {
+        input.type = "password";
+        btn.style.color = "#1976d2";
+      }
+    }
+    document.getElementById('register-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const form = e.target;
+      const username = form.username.value;
+      const password = form.password.value;
+      const repeatPassword = form.repeat_password.value;
+      const errorDiv = document.getElementById('register-error');
+      errorDiv.style.display = 'none';
+      if (password !== repeatPassword) {
+        errorDiv.textContent = 'Le password non coincidono';
+        errorDiv.style.display = 'block';
+        return;
+      }
+      try {
+        const res = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          errorDiv.textContent = data.detail || 'Errore nella registrazione';
+          errorDiv.style.display = 'block';
+        } else {
+          window.location.href = 'login.html';
+        }
+      } catch (err) {
+        errorDiv.textContent = 'Errore di connessione';
+        errorDiv.style.display = 'block';
+      }
+    });
+  </script>
+</body>
+</html>

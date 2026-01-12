@@ -1,0 +1,358 @@
+    // Logout automatico alla chiusura della pagina
+    window.addEventListener('beforeunload', function() {
+      localStorage.removeItem('access_token');
+      // Se usi una variabile logged globale, azzera anche qui
+      if (typeof logged !== 'undefined') logged = false;
+    });
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SimpleAPI - Libri</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .nav-logout {
+      float: right;
+      margin-left: 1rem;
+      background: #e53935;
+      color: #fff;
+      border: none;
+      padding: 0.4rem 1rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    .nav-logout[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="login.html">Login</a>
+    <a href="authors.html">Autori</a>
+    <button id="logout-btn" class="nav-logout" hidden>Logout</button>
+  </nav>
+  <div class="container">
+    <h2>Libri</h2>
+    <!-- Barra di ricerca -->
+    <input type="text" id="search-book" placeholder="Cerca libro per titolo, ISBN, autore, categoria, lingua..." style="width:100%;margin-bottom:1rem;padding:0.5rem;" />
+    <!-- Tabella libri -->
+    <table style="width:100%;margin-top:1rem;">
+      <thead>
+        <tr><th>Titolo</th><th>Autore</th><th>ISBN</th><th>Categoria</th><th>Lingua</th><th>Azioni</th></tr>
+      </thead>
+      <tbody id="books-table-body">
+        <!-- Popolato da JS -->
+      </tbody>
+    </table>
+    <!-- Sezione creazione libro -->
+    <div id="create-book-section" style="margin-top:2rem;display:none;">
+      <h3>Crea nuovo libro</h3>
+      <form id="create-book-form">
+        <div style="margin-bottom:1rem;">
+          <label>Titolo</label>
+          <input type="text" name="new_book_title" style="width:100%;padding:0.5rem;" required />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>ISBN</label>
+          <input type="text" name="new_book_isbn" style="width:100%;padding:0.5rem;" />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Data pubblicazione</label>
+          <input type="date" name="new_book_published_date" style="width:100%;padding:0.5rem;" />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Autore</label>
+          <select name="new_book_author" id="new-book-author" style="width:100%;padding:0.5rem;"></select>
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Categoria</label>
+          <input type="text" name="new_book_category" style="width:100%;padding:0.5rem;" />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Lingua</label>
+          <input type="text" name="new_book_language" style="width:100%;padding:0.5rem;" />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Pagine</label>
+          <input type="number" name="new_book_pages" style="width:100%;padding:0.5rem;" min="1" />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Riassunto</label>
+          <textarea name="new_book_summary" style="width:100%;padding:0.5rem;" rows="2"></textarea>
+        </div>
+        <button type="submit" style="padding:0.5rem 1rem;background:#43a047;color:#fff;border:none;border-radius:4px;">Crea libro</button>
+      </form>
+    </div>
+    <!-- Sezione modifica libro -->
+    <div id="edit-book-section" style="margin-top:2rem;display:none;">
+      <h3>Modifica libro</h3>
+      <form id="edit-book-form">
+        <div style="margin-bottom:1rem;">
+          <label>Seleziona libro</label>
+          <select name="edit_book_select" id="edit-book-select" style="width:100%;padding:0.5rem;"></select>
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Titolo *</label>
+          <input type="text" name="edit_book_title" id="edit-book-title" style="width:100%;padding:0.5rem;" required />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>ISBN</label>
+          <input type="text" name="edit_book_isbn" id="edit-book-isbn" style="width:100%;padding:0.5rem;" />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Data pubblicazione</label>
+          <input type="date" name="edit_book_published_date" id="edit-book-published-date" style="width:100%;padding:0.5rem;" />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Autore</label>
+          <select name="edit_book_author" id="edit-book-author" style="width:100%;padding:0.5rem;"></select>
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Categoria</label>
+          <input type="text" name="edit_book_category" id="edit-book-category" style="width:100%;padding:0.5rem;" />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Lingua</label>
+          <input type="text" name="edit_book_language" id="edit-book-language" style="width:100%;padding:0.5rem;" />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Pagine</label>
+          <input type="number" name="edit_book_pages" id="edit-book-pages" style="width:100%;padding:0.5rem;" min="1" />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Riassunto</label>
+          <textarea name="edit_book_summary" id="edit-book-summary" style="width:100%;padding:0.5rem;" rows="2"></textarea>
+        </div>
+        <button type="submit" style="padding:0.5rem 1rem;background:#ffa726;color:#fff;border:none;border-radius:4px;">Salva modifiche</button>
+      </form>
+    </div>
+    <div id="books-error" class="error-message" style="display:none;"></div>
+  </div>
+  <script>
+    // Funzione per verificare login
+    function isLogged() {
+      return !!localStorage.getItem('access_token');
+    }
+    // Mostra/nascondi sezioni e bottone logout
+    function updateUI() {
+      const logged = isLogged();
+      document.getElementById('create-book-section').style.display = logged ? 'block' : 'none';
+      document.getElementById('edit-book-section').style.display = logged ? 'block' : 'none';
+      document.getElementById('logout-btn').hidden = !logged;
+      // Nascondi colonna Azioni se non loggato
+      var ths = document.querySelectorAll('th');
+      if (ths[5]) ths[5].style.display = logged ? '' : 'none';
+      var tds = document.querySelectorAll('td:nth-child(6)');
+      tds.forEach(function(td) { td.style.display = logged ? '' : 'none'; });
+      // Nascondi i bottoni Modifica/Elimina se non loggato
+      if (!logged) {
+        document.querySelectorAll('button').forEach(btn => {
+          if (btn.textContent === 'Modifica' || btn.textContent === 'Elimina') {
+            btn.style.display = 'none';
+          }
+        });
+      } else {
+        document.querySelectorAll('button').forEach(btn => {
+          if (btn.textContent === 'Modifica' || btn.textContent === 'Elimina') {
+            btn.style.display = '';
+          }
+        });
+      }
+    }
+    // Logout
+    document.getElementById('logout-btn').onclick = function() {
+      localStorage.removeItem('access_token');
+      updateUI();
+    };
+    // Carica autori per select
+    async function loadAuthorsForBooks() {
+      const res = await fetch('/api/v1/authors');
+      const authors = await res.json();
+      const selects = [document.getElementById('new-book-author'), document.getElementById('edit-book-author')];
+      selects.forEach(select => {
+        select.innerHTML = '';
+        authors.forEach(author => {
+          const option = document.createElement('option');
+          option.value = author.id;
+          option.textContent = author.name;
+          select.appendChild(option);
+        });
+      });
+    }
+    // Funzione per caricare libri
+    async function loadBooks(query = '') {
+      const errorDiv = document.getElementById('books-error');
+      errorDiv.style.display = 'none';
+      let url = '/api/v1/books?q=' + encodeURIComponent(query);
+      try {
+        const res = await fetch(`/api/v1/books${window.location.search}`);
+        if (!res.ok) throw new Error('Errore nel caricamento libri');
+        const books = await res.json();
+        const tbody = document.getElementById('books-table-body');
+        tbody.innerHTML = '';
+        const select = document.getElementById('edit-book-select');
+        select.innerHTML = '';
+        books.forEach(book => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${book.title}</td><td>${book.author_id || ''}</td><td>${book.isbn || ''}</td><td>${book.category || ''}</td><td>${book.language || ''}</td>` +
+            (isLogged() ? `<td><button onclick="editBook(${book.id})" style='background:#ffa726;color:#fff;border:none;padding:0.3rem 0.7rem;border-radius:4px;'>Modifica</button> <button onclick="deleteBook(${book.id})" style='background:#e53935;color:#fff;border:none;padding:0.3rem 0.7rem;border-radius:4px;margin-left:0.5rem;'>Elimina</button></td>` : '<td style="display:none;"></td>');
+          tbody.appendChild(tr);
+          // Popola select modifica
+          const option = document.createElement('option');
+          option.value = book.id;
+          option.textContent = book.title;
+          select.appendChild(option);
+        });
+        updateUI();
+      } catch (err) {
+        errorDiv.textContent = err.message;
+        errorDiv.style.display = 'block';
+      }
+    }
+    // Ricerca libri
+    document.getElementById('search-book').addEventListener('input', function(e) {
+      loadBooks(e.target.value);
+    });
+    // Carica libri e autori all'avvio
+    loadBooks();
+    loadAuthorsForBooks();
+    // Crea libro
+    document.getElementById('create-book-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const form = e.target;
+      const title = form.new_book_title.value;
+      const isbn = form.new_book_isbn.value;
+      const published_date = form.new_book_published_date.value;
+      const author_id = form.new_book_author.value;
+      const category = form.new_book_category.value;
+      const language = form.new_book_language.value;
+      const pages = form.new_book_pages.value;
+      const summary = form.new_book_summary.value;
+      const errorDiv = document.getElementById('books-error');
+      errorDiv.style.display = 'none';
+      try {
+        const res = await fetch('/api/v1/books', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + localStorage.getItem('access_token')
+          },
+          body: JSON.stringify({ title, isbn, published_date, author_id, category, language, pages, summary })
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.detail || 'Errore creazione libro');
+        }
+        loadBooks();
+        form.reset();
+      } catch (err) {
+        errorDiv.textContent = err.message;
+        errorDiv.style.display = 'block';
+      }
+    });
+    // Modifica libro
+    document.getElementById('edit-book-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const select = document.getElementById('edit-book-select');
+      const id = select.value;
+      const title = document.getElementById('edit-book-title').value;
+      const isbn = document.getElementById('edit-book-isbn').value;
+      const published_date = document.getElementById('edit-book-published-date').value;
+      const author_id = document.getElementById('edit-book-author').value;
+      const category = document.getElementById('edit-book-category').value;
+      const language = document.getElementById('edit-book-language').value;
+      const pages = document.getElementById('edit-book-pages').value;
+      const summary = document.getElementById('edit-book-summary').value;
+      // Costruisci oggetto solo con i campi valorizzati
+      const payload = {};
+      if (title) payload.title = title;
+      if (isbn) payload.isbn = isbn;
+      if (published_date) payload.published_date = published_date;
+      if (author_id) payload.author_id = author_id;
+      if (category) payload.category = category;
+      if (language) payload.language = language;
+      if (pages !== '' && !isNaN(Number(pages))) payload.pages = Number(pages);
+      if (summary) payload.summary = summary;
+      const errorDiv = document.getElementById('books-error');
+      errorDiv.style.display = 'none';
+      try {
+        const res = await fetch(`/api/v1/books/${id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + localStorage.getItem('access_token')
+          },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          let msg = 'Errore modifica libro';
+          if (data.detail) {
+            if (typeof data.detail === 'string') {
+              msg = data.detail;
+            } else if (Array.isArray(data.detail)) {
+              msg = data.detail.map(e => {
+                if (e.loc && e.loc.length > 0) {
+                  // Mostra il campo se presente
+                  return `<b>${e.loc.slice(-1)[0]}</b>: ${e.msg}`;
+                }
+                return e.msg || JSON.stringify(e);
+              }).join('<br>');
+            } else if (typeof data.detail === 'object') {
+              msg = JSON.stringify(data.detail);
+            }
+          }
+          errorDiv.innerHTML = msg;
+          errorDiv.style.display = 'block';
+          return;
+        }
+        loadBooks();
+      } catch (err) {
+        errorDiv.textContent = err.message;
+        errorDiv.style.display = 'block';
+      }
+    });
+    // Seleziona libro per modifica
+    document.getElementById('edit-book-select').addEventListener('change', function(e) {
+      const id = e.target.value;
+      fetch(`/api/v1/books/${id}`)
+        .then(res => res.json())
+        .then(book => {
+          document.getElementById('edit-book-title').value = book.title;
+          document.getElementById('edit-book-isbn').value = book.isbn || '';
+          document.getElementById('edit-book-published-date').value = book.published_date || '';
+          document.getElementById('edit-book-author').value = book.author_id || '';
+          document.getElementById('edit-book-category').value = book.category || '';
+          document.getElementById('edit-book-language').value = book.language || '';
+          document.getElementById('edit-book-pages').value = book.pages || '';
+          document.getElementById('edit-book-summary').value = book.summary || '';
+        });
+    });
+    // Elimina libro
+    window.deleteBook = async function(id) {
+      if (!isLogged() || !confirm('Sei sicuro di voler eliminare questo libro?')) return;
+      const errorDiv = document.getElementById('books-error');
+      errorDiv.style.display = 'none';
+      try {
+        const res = await fetch(`/api/v1/books/${id}`, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': 'Bearer ' + localStorage.getItem('access_token')
+          }
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.detail || 'Errore eliminazione libro');
+        }
+        loadBooks();
+      } catch (err) {
+        errorDiv.textContent = err.message;
+        errorDiv.style.display = 'block';
+      }
+    }
+    // Aggiorna UI anche al caricamento
+    updateUI();
+  </script>
+</body>
+</html>

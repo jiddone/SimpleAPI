@@ -25,5 +25,15 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:admin@db:5432/books
 
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - web
+    networks:
+      - default
+
 volumes:
   pgdata:

@@ -1,0 +1,248 @@
+    // Logout automatico alla chiusura della pagina
+    window.addEventListener('beforeunload', function() {
+      localStorage.removeItem('access_token');
+      logged = false;
+    });
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SimpleAPI - Autori</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .nav-logout {
+      float: right;
+      margin-left: 1rem;
+      background: #e53935;
+      color: #fff;
+      border: none;
+      padding: 0.4rem 1rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    .nav-logout[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="login.html">Login</a>
+    <a href="books.html">Libri</a>
+    <button id="logout-btn" class="nav-logout" hidden>Logout</button>
+  </nav>
+  <div class="container">
+    <h2>Autori</h2>
+    <!-- Barra di ricerca -->
+    <input type="text" id="search-author" placeholder="Cerca autore per nome..." style="width:100%;margin-bottom:1rem;padding:0.5rem;" />
+    <!-- Tabella autori -->
+    <table style="width:100%;margin-top:1rem;">
+      <thead>
+        <tr><th>Nome</th><th>Bio</th><th>Azioni</th></tr>
+      </thead>
+      <tbody id="authors-table-body">
+        <!-- Popolato da JS -->
+      </tbody>
+    </table>
+    <!-- Sezione creazione autore -->
+    <div id="create-author-section" style="margin-top:2rem;display:none;">
+      <h3>Crea nuovo autore</h3>
+      <form id="create-author-form">
+        <div style="margin-bottom:1rem;">
+          <label>Nome</label>
+          <input type="text" name="new_author_name" style="width:100%;padding:0.5rem;" required />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Bio</label>
+          <textarea name="new_author_bio" style="width:100%;padding:0.5rem;" rows="2"></textarea>
+        </div>
+        <button type="submit" style="padding:0.5rem 1rem;background:#43a047;color:#fff;border:none;border-radius:4px;">Crea autore</button>
+      </form>
+    </div>
+    <!-- Sezione modifica autore -->
+    <div id="edit-author-section" style="margin-top:2rem;display:none;">
+      <h3>Modifica autore</h3>
+      <form id="edit-author-form">
+        <div style="margin-bottom:1rem;">
+          <label>Seleziona autore</label>
+          <select name="edit_author_select" id="edit-author-select" style="width:100%;padding:0.5rem;"></select>
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Nome</label>
+          <input type="text" name="edit_author_name" id="edit-author-name" style="width:100%;padding:0.5rem;" />
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label>Bio</label>
+          <textarea name="edit_author_bio" id="edit-author-bio" style="width:100%;padding:0.5rem;" rows="2"></textarea>
+        </div>
+        <button type="submit" style="padding:0.5rem 1rem;background:#ffa726;color:#fff;border:none;border-radius:4px;">Salva modifiche</button>
+      </form>
+    </div>
+    <div id="authors-error" class="error-message" style="display:none;"></div>
+  </div>
+  <script>
+    // Funzione per verificare login
+    // Variabile globale per stato login
+    let logged = !!localStorage.getItem('access_token');
+    function isLogged() {
+      return logged;
+    }
+    // Mostra/nascondi sezioni e bottone logout
+    function updateUI() {
+      document.getElementById('create-author-section').style.display = logged ? 'block' : 'none';
+      document.getElementById('edit-author-section').style.display = logged ? 'block' : 'none';
+      document.getElementById('logout-btn').hidden = !logged;
+      // Nascondi colonna Azioni se non loggato
+      var ths = document.querySelectorAll('th');
+      if (ths[2]) ths[2].style.display = logged ? '' : 'none';
+      var tds = document.querySelectorAll('td:nth-child(3)');
+      tds.forEach(function(td) { td.style.display = logged ? '' : 'none'; });
+      // Nascondi i bottoni Modifica/Elimina se non loggato
+      document.querySelectorAll('button').forEach(btn => {
+        if (btn.textContent === 'Modifica' || btn.textContent === 'Elimina') {
+          btn.style.display = logged ? '' : 'none';
+        }
+      });
+    }
+    // Logout
+    document.getElementById('logout-btn').onclick = function() {
+      localStorage.removeItem('access_token');
+      logged = false;
+      updateUI();
+    };
+    // Funzione per caricare autori
+    async function loadAuthors(query = '') {
+      const errorDiv = document.getElementById('authors-error');
+      errorDiv.style.display = 'none';
+      let url = '/api/v1/authors?q=' + encodeURIComponent(query);
+      try {
+        const res = await fetch(`/api/v1/authors${window.location.search}`);
+        if (!res.ok) throw new Error('Errore nel caricamento autori');
+        const authors = await res.json();
+        const tbody = document.getElementById('authors-table-body');
+        tbody.innerHTML = '';
+        const select = document.getElementById('edit-author-select');
+        select.innerHTML = '';
+        authors.forEach(author => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${author.name}</td><td>${author.bio || ''}</td>` +
+            (isLogged() ? `<td><button onclick="editAuthor(${author.id})" style='background:#ffa726;color:#fff;border:none;padding:0.3rem 0.7rem;border-radius:4px;'>Modifica</button> <button onclick="deleteAuthor(${author.id})" style='background:#e53935;color:#fff;border:none;padding:0.3rem 0.7rem;border-radius:4px;margin-left:0.5rem;'>Elimina</button></td>` : '<td style="display:none;"></td>');
+          tbody.appendChild(tr);
+          // Popola select modifica
+          const option = document.createElement('option');
+          option.value = author.id;
+          option.textContent = author.name;
+          select.appendChild(option);
+        });
+        updateUI();
+      } catch (err) {
+        errorDiv.textContent = err.message;
+        errorDiv.style.display = 'block';
+      }
+    }
+    // Ricerca autori
+    document.getElementById('search-author').addEventListener('input', function(e) {
+      loadAuthors(e.target.value);
+    });
+    // Carica autori all'avvio
+    loadAuthors();
+    // Aggiorna stato login se token presente
+    if (localStorage.getItem('access_token')) {
+      logged = true;
+    } else {
+      logged = false;
+    }
+    updateUI();
+    // Crea autore
+    document.getElementById('create-author-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const form = e.target;
+      const name = form.new_author_name.value;
+      const bio = form.new_author_bio.value;
+      const errorDiv = document.getElementById('authors-error');
+      errorDiv.style.display = 'none';
+      try {
+        const res = await fetch('/api/v1/authors', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + localStorage.getItem('access_token')
+          },
+          body: JSON.stringify({ name, bio })
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.detail || 'Errore creazione autore');
+        }
+        loadAuthors();
+        form.reset();
+      } catch (err) {
+        errorDiv.textContent = err.message;
+        errorDiv.style.display = 'block';
+      }
+    });
+    // Modifica autore
+    document.getElementById('edit-author-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const select = document.getElementById('edit-author-select');
+      const id = select.value;
+      const name = document.getElementById('edit-author-name').value;
+      const bio = document.getElementById('edit-author-bio').value;
+      const errorDiv = document.getElementById('authors-error');
+      errorDiv.style.display = 'none';
+      try {
+        const res = await fetch(`/api/v1/authors/${id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + localStorage.getItem('access_token')
+          },
+          body: JSON.stringify({ name, bio })
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.detail || 'Errore modifica autore');
+        }
+        loadAuthors();
+      } catch (err) {
+        errorDiv.textContent = err.message;
+        errorDiv.style.display = 'block';
+      }
+    });
+    // Seleziona autore per modifica
+    document.getElementById('edit-author-select').addEventListener('change', function(e) {
+      const id = e.target.value;
+      fetch(`/api/v1/authors/${id}`)
+        .then(res => res.json())
+        .then(author => {
+          document.getElementById('edit-author-name').value = author.name;
+          document.getElementById('edit-author-bio').value = author.bio || '';
+        });
+    });
+    // Elimina autore
+    window.deleteAuthor = async function(id) {
+      if (!isLogged() || !confirm('Sei sicuro di voler eliminare questo autore?')) return;
+      const errorDiv = document.getElementById('authors-error');
+      errorDiv.style.display = 'none';
+      try {
+        const res = await fetch(`/api/v1/authors/${id}`, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': 'Bearer ' + localStorage.getItem('access_token')
+          }
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.detail || 'Errore eliminazione autore');
+        }
+        loadAuthors();
+      } catch (err) {
+        errorDiv.textContent = err.message;
+        errorDiv.style.display = 'block';
+      }
+    }
+    // Aggiorna UI anche al caricamento
+    updateUI();
+  </script>
+</body>
+</html>
